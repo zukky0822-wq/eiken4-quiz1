@@ -1,0 +1,177 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>英検4級 単語クイズ（多項選択）</title>
+  <style>
+    :root{--bg:#0f172a;--card:#111827;--text:#e5e7eb;--accent:#22c55e;--accent2:#38bdf8;--wrong:#ef4444;}
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,"Noto Sans JP","Hiragino Sans",sans-serif;background:linear-gradient(135deg,#0f172a,#1f2937);color:var(--text);margin:0;}
+    header{padding:1.2rem 1rem;text-align:center;background:#0b1220;position:sticky;top:0;}
+    h1{font-size:clamp(1.2rem,2.5vw,1.6rem);margin:.2rem 0;}
+    main{max-width:900px;margin:0 auto;padding:1rem;}
+    .controls{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;justify-content:center;margin:1rem 0;}
+    .btn{background:#1f2937;color:var(--text);border:1px solid #334155;border-radius:10px;padding:.6rem 1rem;cursor:pointer}
+    .btn:hover{border-color:#64748b}
+    .btn.primary{background:#0ea5e9;border-color:#0ea5e9;color:#0b1220;font-weight:600}
+    .btn.success{background:var(--accent);border-color:var(--accent);color:#062814}
+    .card{background:#0b1220;border:1px solid #1f2937;border-radius:16px;box-shadow:0 8px 30px rgba(0,0,0,.35);padding:1rem;margin:1rem 0}
+    .question{font-size:1.1rem;margin-bottom:.8rem}
+    .options{display:grid;grid-template-columns:repeat(1, minmax(0,1fr));gap:.5rem}
+    @media(min-width:640px){.options{grid-template-columns:repeat(2,minmax(0,1fr));}}
+    .option{background:#111827;border:1px solid #1f2937;border-radius:12px;padding:.7rem;cursor:pointer}
+    .option.correct{border-color:var(--accent);background:#062814}
+    .option.wrong{border-color:var(--wrong);background:#2b0f13}
+    .footer{display:flex;justify-content:space-between;align-items:center;margin-top:.8rem}
+    .pill{background:#0f172a;border:1px solid #1f2937;border-radius:999px;padding:.3rem .7rem;font-size:.9rem}
+    .result{font-size:1.1rem;margin-top:1rem}
+    .hidden{display:none}
+    .small{font-size:.9rem;opacity:.85}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>英検4級 単語クイズ（4択）</h1>
+    <p class="small">英単語の意味（日本語）を選んでください。問題は毎回ランダムに生成されます。</p>
+  </header>
+  <main>
+    <div class="controls">
+      <label>問題数：
+        <select id="count" class="btn">
+          <option>10</option>
+          <option>15</option>
+          <option>20</option>
+        </select>
+      </label>
+      <button id="startBtn" class="btn primary">クイズ開始</button>
+      <button id="retryBtn" class="btn hidden">もう一度</button>
+    </div>
+
+    <section id="quiz" class="hidden"></section>
+
+    <section id="summary" class="card hidden">
+      <h2>結果</h2>
+      <p id="scoreText"></p>
+      <div id="review"></div>
+    </section>
+  </main>
+
+  <script>
+    const VOCAB = {"ask": "たずねる", "come": "来る", "get": "得る", "go": "行く", "know": "知っている", "make": "作る", "see": "見る", "take": "取る", "want": "欲しい", "write": "書く", "school": "学校", "teacher": "先生", "student": "生徒", "friend": "友達", "family": "家族", "book": "本", "water": "水", "car": "車", "dog": "犬", "people": "人々", "new": "新しい", "good": "良い", "bad": "悪い", "big": "大きい", "small": "小さい", "old": "古い", "same": "同じ", "interesting": "面白い", "happy": "うれしい", "cold": "寒い", "hot": "暑い"};
+
+    // ユーティリティ
+    const sample = (arr, n) => {
+      const a = [...arr]; const out = [];
+      for(let i=0;i<n && a.length>0;i++) out.push(a.splice(Math.floor(Math.random()*a.length),1)[0]);
+      return out;
+    };
+
+    const shuffle = arr => arr.sort(()=> Math.random()-0.5);
+
+    function buildQuiz(count){
+      const entries = Object.entries(VOCAB);
+      const picked = sample(entries, Math.min(count, entries.length));
+      const questions = picked.map(([eng, jp])=>{
+        const allJP = entries.map(e=> e[1]);
+        const distractors = sample(allJP.filter(x=> x !== jp), 3);
+        const options = shuffle([jp, ...distractors]);
+        return { eng, jp, options };
+      });
+      return questions;
+    }
+
+    function renderQuiz(questions){
+      const quiz = document.getElementById('quiz');
+      quiz.innerHTML = '';
+      questions.forEach((q, idx)=>{
+        const card = document.createElement('div');
+        card.className = 'card';
+        const qEl = document.createElement('div');
+        qEl.className = 'question';
+        qEl.textContent = `Q${idx+1}. "${q.eng}" の意味はどれ？`;
+        const opts = document.createElement('div');
+        opts.className = 'options';
+        q.options.forEach(opt=>{
+          const b = document.createElement('button');
+          b.className = 'option';
+          b.textContent = opt;
+          b.addEventListener('click', ()=> handleAnswer(b, opt === q.jp, card));
+          opts.appendChild(b);
+        });
+        const foot = document.createElement('div');
+        foot.className = 'footer';
+        const pill = document.createElement('span');
+        pill.className = 'pill';
+        pill.textContent = `正解：${q.jp}`;
+        pill.style.visibility = 'hidden';
+        foot.appendChild(pill);
+        card.appendChild(qEl);
+        card.appendChild(opts);
+        card.appendChild(foot);
+        quiz.appendChild(card);
+      });
+      quiz.classList.remove('hidden');
+    }
+
+    let answered = 0, correct = 0;
+
+    function handleAnswer(btn, isCorrect, card){
+      if(card.dataset.done) return;
+      card.dataset.done = '1';
+      answered++;
+      const buttons = card.querySelectorAll('.option');
+      buttons.forEach(b=> b.disabled = true);
+      const correctText = card.querySelector('.pill');
+      correctText.style.visibility = 'visible';
+      if(isCorrect){
+        btn.classList.add('correct');
+        correct++;
+      }else{
+        btn.classList.add('wrong');
+        // 正解ボタンをハイライト
+        buttons.forEach(b=>{ if(b.textContent === correctText.textContent.replace('正解：','')) b.classList.add('correct'); });
+      }
+      // すべて回答したら結果表示
+      const total = document.querySelectorAll('#quiz .card').length;
+      if(answered === total){ showSummary(total, correct); }
+    }
+
+    function showSummary(total, correctCount){
+      const percent = Math.round((correctCount/total)*100);
+      const summary = document.getElementById('summary');
+      document.getElementById('scoreText').textContent = `正答数：${correctCount} / ${total} （${percent}%）`;
+      // 復習リスト
+      const review = document.getElementById('review');
+      review.innerHTML = '<h3>復習（全問題）</h3>';
+      const list = document.createElement('ul');
+      document.querySelectorAll('#quiz .card').forEach((card, i)=>{
+        const q = card.querySelector('.question').textContent;
+        const ans = card.querySelector('.pill').textContent.replace('正解：','');
+        const li = document.createElement('li');
+        li.textContent = `${q} → ${ans}`;
+        list.appendChild(li);
+      });
+      review.appendChild(list);
+      summary.classList.remove('hidden');
+      document.getElementById('retryBtn').classList.remove('hidden');
+      window.scrollTo({ top: summary.offsetTop - 20, behavior: 'smooth' });
+    }
+
+    function start(){
+      // reset
+      answered = 0; correct = 0;
+      document.getElementById('summary').classList.add('hidden');
+      document.getElementById('retryBtn').classList.add('hidden');
+      // build
+      const count = parseInt(document.getElementById('count').value, 10);
+      const questions = buildQuiz(count);
+      renderQuiz(questions);
+    }
+
+    document.getElementById('startBtn').addEventListener('click', start);
+    document.getElementById('retryBtn').addEventListener('click', start);
+
+  </script>
+</body>
+</html>
